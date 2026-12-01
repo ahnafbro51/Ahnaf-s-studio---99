@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ahnaf Setup Studio — Rainbow Edition</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111218;color:#ececf2;font-family:system-ui,Segoe UI,Arial}
+#app{height:100dvh;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:250px;background:#101116;overflow:hidden}
+canvas{display:block;width:100%;height:100%}.panel{background:#191a22;border-top:1px solid #30313b;padding:14px;max-height:42%;overflow:auto}
+h1{margin:0;font-size:17px}small{color:#a0a0af}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:14px}
+.control{display:flex;flex-direction:column;gap:5px}.control label{font-size:12px;color:#c6c6d0}.control input{width:100%;accent-color:#a277ff}
+.actions{display:flex;gap:8px;margin-top:14px}.actions button{flex:1}
+button{border:1px solid #40414c;background:#292a35;color:#eee;border-radius:8px;padding:9px;cursor:pointer}
+#note{position:absolute;top:10px;left:10px;background:#171821c9;padding:8px 10px;border-radius:8px;color:#b7b7c4;font-size:11px;pointer-events:none}
+@media(min-width:800px){#app{flex-direction:row}#view{height:100%;}.panel{width:300px;max-height:100%;border-top:0;border-left:1px solid #30313b}}
+</style></head>
+<body><div id="app"><main id="view"><div id="note">Drag to orbit · Scroll to zoom · Right drag to pan</div></main><aside class="panel">
+<h1>Ahnaf Setup Studio</h1><small>Real 3D workstation · Rainbow RGB</small>
+<div class="grid">
+<div class="control"><label>Wall color</label><input type="color" id="wall" value="#343642"></div>
+<div class="control"><label>Floor color</label><input type="color" id="floor" value="#49443f"></div>
+<div class="control"><label>Desk color</label><input type="color" id="desk" value="#292a30"></div>
+<div class="control"><label>Screen color</label><input type="color" id="screen" value="#17263c"></div>
+<div class="control"><label>Rainbow intensity</label><input type="range" id="rgb" min="0" max="3" step=".1" value="1.6"></div>
+<div class="control"><label>Room brightness</label><input type="range" id="bright" min=".3" max="2.5" step=".1" value="1.2"></div>
+</div><div class="actions"><button id="reset">Reset view</button><button id="save">Save colors</button></div>
+</aside></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const host=document.querySelector('#view'),scene=new THREE.Scene();scene.background=new THREE.Color('#121319');
+const camera=new THREE.PerspectiveCamera(45,host.clientWidth/host.clientHeight,.1,100);camera.position.set(6,4.5,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.4,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=3;controls.maxDistance=15;
+scene.add(new THREE.HemisphereLight(0xcad6ff,0x25202a,1.1));
+const keyLight=new THREE.DirectionalLight(0xffe3c5,2);keyLight.position.set(-4,7,5);keyLight.castShadow=true;keyLight.shadow.mapSize.set(1024,1024);scene.add(keyLight);
+const roomLight=new THREE.AmbientLight(0xffffff,1.2);scene.add(roomLight);
+function material(color,rough=.65){return new THREE.MeshStandardMaterial({color,roughness:rough})}
+const wallMat=material('#343642'),floorMat=material('#49443f'),deskMat=material('#292a30'),black=material('#16171c'),steel=material('#353640'),screenMat=material('#17263c',.28);
+function box(w,h,d,m,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function cylinder(r,h,m,x,y,z){let o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
+box(8,.12,8,floorMat,0,-.06,0);box(8,4,.12,wallMat,0,2,-4);box(.12,4,8,wallMat,-4,2,0);
+box(8,.1,.1,black,0,.08,-3.92);box(.1,.1,8,black,-3.92,.08,0);
+// desk with legs
+box(3.5,.13,1.45,deskMat,0,1.45,-1.55);
+for(let x of [-1.48,1.48])for(let z of [-2.15,-.95])box(.08,1.42,.08,steel,x,.72,z);
+// monitor frame, screen, stand, screen wallpaper accents
+box(1.65,1,.1,black,0,2.28,-2.25);box(1.48,.82,.025,screenMat,0,2.28,-2.19);
+const screenGlowMat=new THREE.MeshStandardMaterial({color:'#4a7bc1',emissive:'#214d86',emissiveIntensity:.7,roughness:.3});
+box(1.2,.04,.02,screenGlowMat,0,2.56,-2.17);
+box(.12,.35,.12,steel,0,1.73,-2.25);box(.55,.07,.35,steel,0,1.53,-2.23);
+// keyboard body and key grid (keys rainbow anim individually)
+box(1.2,.07,.38,black,-.15,1.55,-1.45);
+const keyMeshes=[];const keyBase=new THREE.MeshStandardMaterial({color:'#17181d',roughness:.5});
+for(let row=0;row<4;row++)for(let col=0;col<14;col++){let k=box(.066,.025,.065,keyBase,-.68+col*.083,1.6,-1.58+row*.085);keyMeshes.push(k)}
+// mouse with light strip
+const mouse=box(.19,.08,.29,black,.85,1.56,-1.48);mouse.geometry=new THREE.BoxGeometry(.19,.08,.29);mouse.material=material('#22232a',.35);
+const mouseStripe=box(.018,.01,.2,black,.85,1.602,-1.48);
+// PC tower on right side desk: side panel and 3 fans
+box(.55,.9,.62,black,1.25,1.95,-1.65);box(.42,.75,.025,material('#20222a',.25),1.25,1.95,-1.325);
+const fanParts=[];for(let i=0;i<3;i++){let f=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,32),material('#ffffff',.3));f.position.set(1.25,1.68+i*.24,-1.3);scene.add(f);let hub=new THREE.Mesh(new THREE.SphereGeometry(.04,16,12),black);hub.position.copy(f.position);scene.add(hub);fanParts.push(f)}
+// desk LED strip and RGB floor/wall ambience
+const stripMat=new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:1.5});
+const strip=box(3.1,.025,.06,stripMat,0,1.36,-2.25);
+const wallStrip=box(3.2,.04,.05,stripMat,0,1.9,-3.86);
+const rgbLights=[];for(let x of [-2.1,0,2.1]){let l=new THREE.PointLight(0xffffff,1.5,5);l.position.set(x,2.2,-2.5);scene.add(l);rgbLights.push(l)}
+// shelf, books, plant, chair
+box(2.2,.08,.35,steel,-1,3.1,-3.72);box(.22,.4,.22,material('#556e8a'),-1.8,3.34,-3.72);box(.22,.46,.22,material('#8b5975'),-1.55,3.37,-3.72);box(.22,.35,.22,material('#55745d'),-1.3,3.31,-3.72);
+box(.52,.38,.22,material('#43434a'),.15,3.32,-3.72);for(let i=0;i<5;i++)box(.04,.36,.04,material('#59765e'),.15+(i-2)*.08,3.62,-3.72);
+box(.68,.65,.07,steel,1.5,2.9,-3.9);box(.55,.5,.02,material('#3b4056'),1.5,2.9,-3.85);
+const chairMat=material('#24252b');box(.65,.14,.65,chairMat,0,.68,.15);box(.65,.85,.13,chairMat,0,1.1,.48);for(let x of [-.27,.27])box(.07,.5,.07,steel,x,.3,.15);cylinder(.16,.18,steel,0,.23,.15);
+// rainbow animated emissive materials
+const rgbMats=[stripMat,mouseStripe];const fanColorMats=[];
+function hueColor(h){return new THREE.Color().setHSL((h%1+1)%1,.95,.55)}
+const emissiveKeyMat=new THREE.MeshStandardMaterial({color:'#111111',emissive:'#ffffff',emissiveIntensity:1.1,roughness:.4});
+for(const k of keyMeshes){k.material=emissiveKeyMat}
+const mouseRGBmat=new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:1.5});mouseStripe.material=mouseRGBmat;
+for(const f of fanParts){f.material=new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:1.6})}
+let intensity=1.6;
+document.getElementById('rgb').addEventListener('input',e=>intensity=+e.target.value);
+document.getElementById('bright').addEventListener('input',e=>roomLight.intensity=+e.target.value);
+document.getElementById('wall').addEventListener('input',e=>wallMat.color.set(e.target.value));
+document.getElementById('floor').addEventListener('input',e=>floorMat.color.set(e.target.value));
+document.getElementById('desk').addEventListener('input',e=>deskMat.color.set(e.target.value));
+document.getElementById('screen').addEventListener('input',e=>screenMat.color.set(e.target.value));
+document.getElementById('reset').onclick=()=>{camera.position.set(6,4.5,8);controls.target.set(0,1.4,0);controls.update()};
+document.getElementById('save').onclick=()=>{let o={};['wall','floor','desk','screen','rgb','bright'].forEach(id=>o[id]=document.getElementById(id).value);localStorage.setItem('AhnafSetupStudio',JSON.stringify(o));alert('Settings saved in this browser')};
+function resize(){let w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
+window.addEventListener('resize',resize);
+let clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();let hue=(t*.12)%1;
+keyMeshes.forEach((k,i)=>{let c=hueColor(hue+i*.012);k.material.emissive.set(c);k.material.emissiveIntensity=intensity*.75});
+fanParts.forEach((f,i)=>{let c=hueColor(hue+i*.08);f.material.emissive.set(c);f.material.emissiveIntensity=intensity;f.material.color.set(c)});
+mouseRGBmat.emissive.set(hueColor(hue+.35));mouseRGBmat.emissiveIntensity=intensity;
+stripMat.emissive.set(hueColor(hue+.15));stripMat.emissiveIntensity=intensity;
+rgbLights.forEach((l,i)=>{l.color.copy(hueColor(hue+i*.23));l.intensity=intensity*.65});
+wallStrip.material.emissive.set(hueColor(hue+.5));wallStrip.material.emissiveIntensity=intensity*.6;
+controls.update();renderer.render(scene,camera)}
+animate();
+</script></body></html>
